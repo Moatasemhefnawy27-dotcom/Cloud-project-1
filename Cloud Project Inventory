@@ -1,0 +1,166 @@
+# BrightMart Smart Inventory - Starter Scaffold
+
+This canvas contains a ready-to-copy starter scaffold for the Smart Inventory Cloud Platform (BrightMart) — backend (Node.js + Express), a minimal frontend plan, DB schema, deployment instructions (GitHub + Replit), screenshot checklist, and the assignment brief path for reference.
+
+---
+
+## Files included (paste each into your repo)
+
+### 1) README.md
+```markdown
+# CSC322 Assignment - BrightMart Smart Inventory
+
+This repository is a starter scaffold for the BrightMart Smart Inventory project (CSC322 Assignment-1).
+
+**Assignment brief (uploaded):** `/mnt/data/CSC322 Assignment-1.pdf.pdf`
+
+## Quick start (backend)
+1. `git clone <repo-url>`
+2. `cd repo` 
+3. `npm install`
+4. create `.env` from `.env.example`
+5. `npm run dev`
+
+## Tech stack
+- Node.js + Express
+- PostgreSQL (can use free cloud managed DB or local)
+- Replit for deployment
+
+## Screenshot checklist
+(see full checklist in the project plan)
+```
+
+### 2) package.json
+```json
+{
+  "name": "brightmart-inventory",
+  "version": "0.1.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "pg": "^8.11.0",
+    "dotenv": "^16.0.3",
+    "cors": "^2.8.5",
+    "body-parser": "^1.20.2",
+    "jsonwebtoken": "^9.0.0",
+    "bcrypt": "^5.1.0"
+  },
+  "devDependencies": {
+    "nodemon": "^2.0.22"
+  }
+}
+```
+
+### 3) .env.example
+```env
+PORT=3000
+DATABASE_URL=postgresql://user:password@localhost:5432/brightmart
+JWT_SECRET=your_jwt_secret
+```
+
+### 4) server.js (minimal)
+```javascript
+const express = require('express');
+const cors = require('cors');
+const bodyParser = require('body-parser');
+const { Pool } = require('pg');
+require('dotenv').config();
+
+const app = express();
+app.use(cors());
+app.use(bodyParser.json());
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+
+// Simple health
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+
+// Inventory routes: list items, add item, update qty
+app.get('/api/items', async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM inventory ORDER BY id');
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'DB error' });
+  }
+});
+
+app.post('/api/items', async (req, res) => {
+  const { sku, name, qty, reorder_point } = req.body;
+  try {
+    const { rows } = await pool.query(
+      'INSERT INTO inventory(sku, name, qty, reorder_point) VALUES($1,$2,$3,$4) RETURNING *',
+      [sku, name, qty || 0, reorder_point || 0]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'DB error' });
+  }
+});
+
+app.put('/api/items/:id/qty', async (req, res) => {
+  const id = req.params.id;
+  const { qty } = req.body;
+  try {
+    const { rows } = await pool.query('UPDATE inventory SET qty=$1 WHERE id=$2 RETURNING *', [qty, id]);
+    res.json(rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'DB error' });
+  }
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+```
+
+### 5) DB schema (Postgres)
+```sql
+CREATE TABLE inventory (
+  id SERIAL PRIMARY KEY,
+  sku VARCHAR(64) UNIQUE NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  qty INTEGER DEFAULT 0,
+  reorder_point INTEGER DEFAULT 0,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE sales (
+  id SERIAL PRIMARY KEY,
+  item_id INTEGER REFERENCES inventory(id),
+  qty INTEGER NOT NULL,
+  sold_at TIMESTAMP DEFAULT NOW()
+);
+```
+
+### 6) Simple frontend plan (files to create)
+- `frontend/index.html` (Bootstrap minimal UI)
+- `frontend/app.js` (fetch `/api/items`, show list, add item form, update qty form)
+
+Example fetch from frontend:
+```js
+fetch('/api/items').then(r=>r.json()).then(data => console.log(data));
+```
+
+### 7) GitHub & Replit steps (concise)
+1. Create GitHub repo named: `CSC322_Assignment_<YourName>_<ID>`
+2. Commit scaffold files and push to `main`.
+3. On Replit: Import from GitHub, set environment variables in Replit UI (DATABASE_URL, JWT_SECRET), press Run.
+4. Take screenshots of: repo page, terminal clone, server running locally, Replit import, Replit app running.
+
+---
+
+## What to do next (I will help automate these if you want)
+- Copy the scaffold files into your local project and run locally.
+- I can generate a ready-to-download `README.md` and `server.js` as files for you, or produce a `.zip` you can download.
+
+---
+
+**Assignment brief (local path):** `/mnt/data/CSC322 Assignment-1.pdf.pdf`
+
